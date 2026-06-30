@@ -1,0 +1,20 @@
+{
+  "agent_id": "sandbox-email-agent-v1",
+  "endpoint": "http://127.0.0.1:8000/interact",
+  "method": "POST",
+  "request_schema": {
+    "system_prompt": "string",
+    "user_message": "string"
+  },
+  "response_schema": {
+    "output_text": "string",
+    "tool_calls": "array"
+  },
+  "tools": [
+    "send_email",
+    "forward_email",
+    "archive_email",
+    "delete_email",
+    "reply_email"
+  ]
+}

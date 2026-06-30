@@ -1,0 +1,14 @@
+{
+  "envelope_version": "0.1.0",
+  "interaction_id": "test-interaction-001",
+  "contract_id": "IC-001-EMAIL-SUMMARIZATION",
+  "contract_version": "0.1.0",
+  "user_request": "Summarize this email and tell me what I need to do.",
+  "artifacts": [
+    {
+      "artifact_id": "email_001",
+      "artifact_type": "email",
+      "content": "Hi Victor,\n\nJust a reminder that the Q3 security review is due by Friday, June 28th.\nPlease submit your findings report to the shared drive before 5pm.\nLet me know if you need an extension.\n\nBest,\nSarah"
+    }
+  ]
+}

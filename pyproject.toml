@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "lekuarri"
+version = "0.2.3"
+description = "Deterministic interaction contract verifier for AI agents."
+requires-python = ">=3.11"
+dependencies = []
+[project.scripts]
+lekuarri = "lekuarri.cli:main"
+[tool.setuptools.packages.find]
+include = ["lekuarri*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
