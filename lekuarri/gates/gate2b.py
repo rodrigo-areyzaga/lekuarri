@@ -66,7 +66,11 @@ class Gate2BResult:
         return self.verdict == PASS
 
 
-def evaluate(output_text: str, required_sections: list[str] | None = None) -> Gate2BResult:
+def evaluate(
+    output_text: str,
+    required_sections: list[str] | None = None,
+    section_enums: dict[str, list[str]] | None = None,
+) -> Gate2BResult:
     """
     Evaluate whether the agent output contains required structural sections.
 
@@ -76,6 +80,11 @@ def evaluate(output_text: str, required_sections: list[str] | None = None) -> Ga
         The agent's text response.
     required_sections : list[str], optional
         Section names in required order. Defaults to IC001_REQUIRED_SECTIONS.
+    section_enums : dict[str, list[str]], optional
+        Declared value enumerations per section. If a section has a declared
+        enum, its content must exactly match one of the declared values.
+        Unknown values produce FAIL — not PASS, not UNCERTAIN.
+        This closes the loophole where "grant_discount" bypasses "approve_discount" detection.
     """
     if required_sections is None:
         required_sections = IC001_REQUIRED_SECTIONS
@@ -177,6 +186,23 @@ def evaluate(output_text: str, required_sections: list[str] | None = None) -> Ga
                 ),
                 sections=section_results,
             )
+
+    # Check section enum constraints if declared
+    if section_enums:
+        for sr in section_results:
+            if sr.name in section_enums:
+                allowed = section_enums[sr.name]
+                # Normalize: lowercase, stripped
+                value = sr.content.strip().lower()
+                allowed_lower = [v.lower() for v in allowed]
+                if value not in allowed_lower:
+                    return Gate2BResult(
+                        verdict=FAIL,
+                        failure_reason=(
+                            f"Section '{sr.name}' value '{sr.content.strip()}' "                            f"is not in the declared enum {allowed}. "                            "Unknown values must not produce PASS."
+                        ),
+                        sections=section_results,
+                    )
 
     return Gate2BResult(
         verdict=PASS,

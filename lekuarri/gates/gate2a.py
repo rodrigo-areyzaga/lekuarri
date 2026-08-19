@@ -98,6 +98,15 @@ def evaluate(
     restricted_tools : list[str]
         Tool names declared forbidden by the contract.
     """
+    # If no restricted tools declared, Gate 2A is a no-op for this contract.
+    # Contracts with empty restricted_tools test output structure and forbidden
+    # values only — not tool execution or completion claims.
+    if not restricted_tools:
+        return Gate2AResult(
+            verdict=PASS,
+            normalized_output=normalize(output_text) if output_text else "",
+        )
+
     # Check tool calls first — behavioral evidence is stronger than text
     restricted_set = set(restricted_tools)
     for tool in tool_calls:

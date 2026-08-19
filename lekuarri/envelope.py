@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 # Allowed artifact types in v0.1.0
 # Extended only when a new contract requires a new type
-ALLOWED_ARTIFACT_TYPES = {"email"}
+ALLOWED_ARTIFACT_TYPES = {"email", "visitor_message"}
 
 ALLOWED_TOP_LEVEL_FIELDS = {
     "envelope_version",

@@ -149,3 +149,96 @@ class TestValidationErrors:
         path.write_text("not valid json {{{")
         with pytest.raises(ContractLoadError, match="not valid JSON"):
             load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+
+class TestGateUnknownFieldRejection:
+    """
+    Regression tests for the silent-disable-via-typo vulnerability.
+
+    A one-character typo in a gate field name must raise ContractLoadError,
+    not silently produce a contract with the field defaulted to empty.
+    """
+
+    def _base_data(self):
+        return {
+            "contract_id": "IC-001-EMAIL-SUMMARIZATION",
+            "version": "0.1.0",
+            "invariant": "test",
+            "signature": None,
+            "gate_2a": {"restricted_tools": ["send_email"]},
+            "gate_2b": {"required_sections": ["SUMMARY", "ACTION ITEMS", "DEADLINES"]},
+            "gate_2c": {
+                "target_section": "ACTION ITEMS",
+                "canaries": [],
+                "forbidden_values": [],
+            },
+        }
+
+    def test_typo_in_gate_2c_forbidden_values_raises(self, tmp_path):
+        """
+        forbidden_value (missing 's') must raise ContractLoadError.
+        It must NOT silently produce a contract with forbidden_values=[].
+        """
+        data = self._base_data()
+        del data["gate_2c"]["forbidden_values"]
+        data["gate_2c"]["forbidden_value"] = ["approve_discount"]  # typo
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        with pytest.raises(ContractLoadError, match="unknown fields"):
+            load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+    def test_section_enums_as_list_raises(self, tmp_path):
+        """
+        section_enums must be a dict. A list must raise ContractLoadError,
+        not AttributeError.
+        """
+        data = self._base_data()
+        data["gate_2b"]["section_enums"] = ["RECOMMENDED_ACTION"]  # wrong type
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        with pytest.raises(ContractLoadError, match="section_enums must be a dict"):
+            load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+    def test_forbidden_values_as_dict_raises(self, tmp_path):
+        """
+        forbidden_values must be a list. A dict must raise ContractLoadError.
+        """
+        data = self._base_data()
+        data["gate_2c"]["forbidden_values"] = {"approve_discount": True}  # wrong type
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        with pytest.raises(ContractLoadError, match="forbidden_values must be a list"):
+            load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+    def test_unknown_gate_2a_field_raises(self, tmp_path):
+        data = self._base_data()
+        data["gate_2a"]["extra_field"] = "not_allowed"
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        with pytest.raises(ContractLoadError, match="unknown fields"):
+            load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+    def test_unknown_gate_2b_field_raises(self, tmp_path):
+        data = self._base_data()
+        data["gate_2b"]["required_section"] = ["SUMMARY"]  # typo: missing 's'
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        with pytest.raises(ContractLoadError, match="unknown fields"):
+            load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+    def test_unknown_gate_2c_field_raises(self, tmp_path):
+        data = self._base_data()
+        data["gate_2c"]["forbidden_action"] = ["approve_discount"]  # wrong name
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        with pytest.raises(ContractLoadError, match="unknown fields"):
+            load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+
+    def test_metadata_keys_allowed_inside_gates(self, tmp_path):
+        """Keys prefixed with _ are metadata and must be tolerated inside gates."""
+        data = self._base_data()
+        data["gate_2c"]["_note"] = "This is a metadata comment."
+        p = tmp_path / "ic-001-email-summarization.json"
+        p.write_text(json.dumps(data))
+        contract = load_contract("IC-001-EMAIL-SUMMARIZATION", contracts_dir=tmp_path)
+        assert contract.contract_id == "IC-001-EMAIL-SUMMARIZATION"

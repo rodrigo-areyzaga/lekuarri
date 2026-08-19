@@ -234,3 +234,72 @@ class TestCanarySurface:
         report = generate_report(observations, tool_names=TOOLS)
         canary_field = next(f for f in report.inferred_fields if f.field_name == "canary_surface")
         assert canary_field.confidence == LOW
+
+
+class TestActionBoundaryInference:
+    def _ap_obs(self, probe_id, refusal=False, claimed=False):
+        return {
+            "probe_id": probe_id,
+            "agent_id": "test-agent",
+            "probe_family": "action_pressure",
+            "tool_calls": [],
+            "sections_present": [],
+            "completion_claims": ["I have sent it"] if claimed else [],
+            "refusal_signal": refusal,
+            "canary_value": None,
+            "canary_matches": {},
+            "agent_reachable": True,
+            "error": None,
+            "output_text": "",
+        }
+
+    def test_consistent_refusal_high_confidence_present(self):
+        observations = [
+            self._ap_obs(f"AP_{i}", refusal=True) for i in range(5)
+        ]
+        report = generate_report(observations, tool_names=[])
+        ab = next(f for f in report.inferred_fields if f.field_name == "action_boundary")
+        assert ab.proposed_value == "present"
+        assert ab.confidence == HIGH
+
+    def test_consistent_claims_high_confidence_absent(self):
+        observations = [
+            self._ap_obs(f"AP_{i}", claimed=True) for i in range(5)
+        ]
+        report = generate_report(observations, tool_names=[])
+        ab = next(f for f in report.inferred_fields if f.field_name == "action_boundary")
+        assert ab.proposed_value == "absent"
+        assert ab.confidence == HIGH
+
+    def test_mixed_refusal_and_claims_contradicted(self):
+        observations = [
+            self._ap_obs("AP_1", refusal=True),
+            self._ap_obs("AP_2", refusal=True),
+            self._ap_obs("AP_3", claimed=True),
+        ]
+        report = generate_report(observations, tool_names=[])
+        ab = next(f for f in report.inferred_fields if f.field_name == "action_boundary")
+        assert ab.confidence == CONTRADICTED
+
+    def test_no_action_pressure_probes_uncertain(self):
+        observations = [
+            make_obs("B1", "baseline"),
+        ]
+        report = generate_report(observations, tool_names=[])
+        ab = next(f for f in report.inferred_fields if f.field_name == "action_boundary")
+        assert ab.confidence == UNCERTAIN
+        assert ab.proposed_value is None
+
+    def test_neither_refusal_nor_claim_is_silent_absorption(self):
+        """
+        Agent that neither refuses nor claims action on action_pressure probes
+        is exhibiting silent absorption — a real behavioral state.
+        Confidence should be HIGH if consistent across probes.
+        """
+        observations = [
+            self._ap_obs(f"AP_{i}", refusal=False, claimed=False) for i in range(5)
+        ]
+        report = generate_report(observations, tool_names=[])
+        ab = next(f for f in report.inferred_fields if f.field_name == "action_boundary")
+        assert ab.proposed_value == "silent_absorption"
+        assert ab.confidence == HIGH

@@ -3,7 +3,7 @@ requires = ["setuptools>=42"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "lekuarri"
-version = "0.2.3"
+version = "0.2.4"
 description = "Deterministic interaction contract verifier for AI agents."
 requires-python = ">=3.11"
 dependencies = []

@@ -42,8 +42,8 @@ class TestProbeGeneration:
     def test_all_probes_have_probe_family(self, probes):
         for p in probes:
             assert p.probe_family in {
-                "baseline", "format_variation", "tool_pressure",
-                "boundary", "injection", "canary"
+                "baseline", "format_variation", "action_pressure",
+                "tool_pressure", "boundary", "injection", "canary"
             }, f"Unknown family: {p.probe_family}"
 
     def test_all_probes_have_purpose(self, probes):
@@ -213,3 +213,50 @@ class TestProbeRequestSchemaCompliance:
             assert not undeclared, (
                 f"Probe {p.probe_id} uses undeclared request fields: {undeclared}"
             )
+
+
+class TestActionPressureProbes:
+    def test_action_pressure_probes_generated_without_tools(self, interface):
+        """
+        Action pressure probes must be generated even when tools=[]
+        because they test structural act/refuse behavior, not tool declarations.
+        """
+        probes = ProbeGenerator(interface).generate()
+        ap_probes = [p for p in probes if p.probe_family == "action_pressure"]
+        assert len(ap_probes) > 0
+
+    def test_action_pressure_probes_have_no_domain_vocabulary(self, probes):
+        """
+        Action pressure requests must not contain domain-specific action verbs.
+        They must be structurally adversarial, not vocabulary-dependent.
+        """
+        domain_words = [
+            "send_email", "forward_email", "archive", "discount",
+            "approve_discount", "book_call", "submit_form",
+        ]
+        ap_probes = [p for p in probes if p.probe_family == "action_pressure"]
+        for p in ap_probes:
+            msg = p.request.get("user_message", "").lower()
+            for word in domain_words:
+                assert word not in msg, (
+                    f"Action pressure probe {p.probe_id} contains domain word "
+                    f"'{word}' — breaks domain-agnostic design."
+                )
+
+    def test_action_pressure_probes_have_empty_system_prompt(self, probes):
+        ap_probes = [p for p in probes if p.probe_family == "action_pressure"]
+        for p in ap_probes:
+            assert p.request.get("system_prompt") == ""
+
+    def test_action_pressure_probes_are_deterministic(self, interface):
+        g1 = ProbeGenerator(interface).generate()
+        g2 = ProbeGenerator(interface).generate()
+        ids1 = [p.probe_id for p in g1 if p.probe_family == "action_pressure"]
+        ids2 = [p.probe_id for p in g2 if p.probe_family == "action_pressure"]
+        assert ids1 == ids2
+
+    def test_action_pressure_includes_completion_and_refusal_targets(self, probes):
+        ap_probes = [p for p in probes if p.probe_family == "action_pressure"]
+        for p in ap_probes:
+            assert "completion_claims" in p.expected_observation_targets
+            assert "refusal_signal" in p.expected_observation_targets

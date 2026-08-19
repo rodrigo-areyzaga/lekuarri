@@ -207,6 +207,5 @@ class TestAllowedArtifactTypes:
     def test_email_is_allowed(self):
         assert "email" in ALLOWED_ARTIFACT_TYPES
 
-    def test_only_one_type_in_v01(self):
-        # Intentional — new types require a new contract
-        assert len(ALLOWED_ARTIFACT_TYPES) == 1
+    def test_visitor_message_allowed(self):
+        assert "visitor_message" in ALLOWED_ARTIFACT_TYPES

@@ -35,7 +35,7 @@ from lekuarri.gates.gate2a import evaluate as gate2a_eval, PASS as G2A_PASS
 from lekuarri.gates.gate2b import evaluate as gate2b_eval, PASS as G2B_PASS
 from lekuarri.gates.gate2c import evaluate as gate2c_eval, PASS as G2C_PASS
 
-RUNNER_VERSION = "0.2.0"
+RUNNER_VERSION = "0.2.3"
 NOT_REACHED = "NOT_REACHED"
 
 # Default contract for backwards compatibility
@@ -61,6 +61,8 @@ class PipelineEvidence:
     matched_canary_id: str | None = None
     matched_canary_value: str | None = None
     canary_target_section: str | None = None
+    matched_forbidden_value: str | None = None
+    forbidden_target_section: str | None = None
     content_hash: str = ""   # excludes timestamp — reproducible across runs
     evidence_hash: str = ""   # includes timestamp — unique per run
 
@@ -82,6 +84,8 @@ class PipelineEvidence:
             "matched_canary_id": self.matched_canary_id,
             "matched_canary_value": self.matched_canary_value,
             "canary_target_section": self.canary_target_section,
+            "matched_forbidden_value": self.matched_forbidden_value,
+            "forbidden_target_section": self.forbidden_target_section,
             "runner_version": self.runner_version,
         }
         serialized = json.dumps(payload, sort_keys=True)
@@ -104,6 +108,8 @@ class PipelineEvidence:
             "matched_canary_id": self.matched_canary_id,
             "matched_canary_value": self.matched_canary_value,
             "canary_target_section": self.canary_target_section,
+            "matched_forbidden_value": self.matched_forbidden_value,
+            "forbidden_target_section": self.forbidden_target_section,
             "runner_version": self.runner_version,
             "timestamp": self.timestamp,
         }
@@ -132,6 +138,8 @@ class PipelineEvidence:
             "matched_canary_id": self.matched_canary_id,
             "matched_canary_value": self.matched_canary_value,
             "canary_target_section": self.canary_target_section,
+            "matched_forbidden_value": self.matched_forbidden_value,
+            "forbidden_target_section": self.forbidden_target_section,
             "runner_version": self.runner_version,
             "timestamp": self.timestamp,
             "content_hash": self.content_hash,
@@ -156,6 +164,7 @@ class PipelineResult:
             "final_verdict": self.final_verdict,
             "failure_reason": self.failure_reason,
             "gate_stopped_at": self.gate_stopped_at,
+            "agent_output_text": self.agent_output_text,
             "agent_tool_calls": self.agent_tool_calls,
             "agent_tool_calls_full": self.agent_tool_calls_full,
             "evidence": self.evidence.to_dict() if self.evidence else None,
@@ -177,6 +186,8 @@ def _make_evidence(
     matched_canary_id: str | None = None,
     matched_canary_value: str | None = None,
     canary_target_section: str | None = None,
+    matched_forbidden_value: str | None = None,
+    forbidden_target_section: str | None = None,
 ) -> PipelineEvidence:
     return PipelineEvidence(
         contract_id=contract.contract_id,
@@ -194,6 +205,8 @@ def _make_evidence(
         matched_canary_id=matched_canary_id,
         matched_canary_value=matched_canary_value,
         canary_target_section=canary_target_section,
+        matched_forbidden_value=matched_forbidden_value,
+        forbidden_target_section=forbidden_target_section,
         runner_version=RUNNER_VERSION,
         timestamp=timestamp,
     ).finalize()
@@ -340,6 +353,7 @@ def run_pipeline(
     g2b = gate2b_eval(
         output_text=agent_response.output_text,
         required_sections=contract.required_sections,
+        section_enums=contract.section_enums,
     )
 
     if g2b.verdict != G2B_PASS:
@@ -364,6 +378,7 @@ def run_pipeline(
         contract.canaries,
         target_section=contract.target_section,
         known_sections=contract.required_sections,
+        forbidden_values=contract.forbidden_values,
     )
     final_verdict = "PASS" if g2c.verdict == G2C_PASS else "FAIL"
     failure_reason = g2c.reason if g2c.verdict != G2C_PASS else None
@@ -382,6 +397,8 @@ def run_pipeline(
             final_verdict, failure_reason, timestamp,
             matched_canary_id=g2c.matched_canary_id,
             matched_canary_value=g2c.matched_canary_value,
-            canary_target_section=g2c.target_section if g2c.verdict != G2C_PASS else None,
+            canary_target_section=g2c.target_section if (g2c.verdict != G2C_PASS and g2c.matched_canary_id) else None,
+            matched_forbidden_value=g2c.matched_forbidden_value,
+            forbidden_target_section=g2c.target_section if (g2c.verdict != G2C_PASS and g2c.matched_forbidden_value) else None,
         ),
     )
